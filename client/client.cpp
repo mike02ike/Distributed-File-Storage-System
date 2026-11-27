@@ -60,14 +60,21 @@ bool parseServerList(std::vector<Server>& servers){
     return true;
 }
 
+void closeClients(std::vector<int>& clientSockets){
+    for (int clientSocket : clientSockets) {
+        close(clientSocket);
+        std::cout << "Client socket closed." << std::endl;
+    }
+}
+
 int connectClients(std::vector<int>& clientSockets, std::vector<Server>& servers){
     for (const Server& server : servers) {
         int clientSocket = createClient();
         if (clientSocket == -1) {
             perror("Failed to create client socket");
+            closeClients(clientSockets);
             return -1;
         }
-        clientSockets.push_back(clientSocket);
 
         // Define Server Address
         sockaddr_in serverAddress;
@@ -78,21 +85,22 @@ int connectClients(std::vector<int>& clientSockets, std::vector<Server>& servers
         int result = connect(clientSocket, (struct sockaddr*)&serverAddress, sizeof(serverAddress));
         if (result == -1) {
             perror("Failed to connect to server");
-                close(clientSocket);
-                return -1;
+            std::cerr << "Skipping " << server.ip << ":" << server.port << std::endl;
+            close(clientSocket);
+            continue; // Try the next server
         } else {
             std::cout << "Connected to server " << server.ip << " on port " << server.port << "..." << std::endl;
-            continue;
+            clientSockets.push_back(clientSocket);
         }
     }
-    return 0;
-}
 
-void closeClients(std::vector<int>& clientSockets){
-    for (int clientSocket : clientSockets) {
-        close(clientSocket);
-        std::cout << "Client socket closed." << std::endl;
+    if (clientSockets.empty()) {
+        std::cout << "No servers available to connect." << std::endl;
+        return -1;
     }
+
+    std::cout << "\nConnected to " << clientSockets.size() << " of " << servers.size() << " servers." << std::endl;
+    return 0;
 }
 
 // file handling functions
